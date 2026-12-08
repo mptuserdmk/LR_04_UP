@@ -158,7 +158,7 @@ async function initDB() {
   // 3. Users: Admin, Staff, Master, Client
   await pool.query(`
     INSERT INTO users (id_user, second_name, first_name, middle_name, role_id, email, password, discount_id, phone, address) VALUES
-      (1, 'Девлет', 'Максим', 'Керимович', 1, 'isip_m.k.devlet@gmail.com', 'admin123', 4, '+7 (999) 111-22-33', 'г. Москва, ул. Арбат, д. 10'),
+      (1, 'Девлет', 'Максим', 'Керимович', 1, 'maximdevlet@yandex.ru', 'admin123', 4, '+7 (999) 111-22-33', 'г. Москва, ул. Арбат, д. 10'),
       (2, 'Петров', 'Иван', 'Сергеевич', 4, 'ivan.petrov@mail.ru', '123456', 3, '+7 (999) 777-88-99', 'г. Москва, пр-т Мира, д. 24, кв. 15'),
       (3, 'Смирнова', 'Анна', 'Игоревна', 3, 'anna.master@salon.ru', '123456', 1, '+7 (999) 222-33-44', 'г. Москва, Салон красоты'),
       (4, 'Ковалева', 'Елена', 'Викторовна', 2, 'elena.staff@salon.ru', 'staff123', 2, '+7 (999) 555-44-33', 'г. Москва, ул. Тверская, д. 5'),

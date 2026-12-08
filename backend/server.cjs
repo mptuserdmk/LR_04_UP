@@ -16,12 +16,18 @@ async function getMailTransporter() {
   if (process.env.SMTP_HOST && process.env.SMTP_USER) {
     mailTransporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT) || 587,
-      secure: process.env.SMTP_SECURE === 'true',
+      port: Number(process.env.SMTP_PORT) || 465,
+      secure: process.env.SMTP_SECURE === 'true' || Number(process.env.SMTP_PORT) === 465,
       auth: {
         user: process.env.SMTP_USER,
         pass: process.env.SMTP_PASS,
       },
+      tls: {
+        rejectUnauthorized: false,
+      },
+      connectionTimeout: 10000,
+      greetingTimeout: 8000,
+      socketTimeout: 15000,
     });
   } else {
     try {
@@ -307,32 +313,37 @@ app.post('/api/auth/forgot-password', async (req, res) => {
       ON CONFLICT (email) DO UPDATE SET code = EXCLUDED.code, expires_at = EXCLUDED.expires_at
     `, [email.trim().toLowerCase(), code, expiresAt]);
 
-    try {
-      const transporter = await getMailTransporter();
-      const mailOptions = {
-        from: process.env.SMTP_FROM || '"Салон красоты и услуг" <noreply@salon.local>',
-        to: email.trim(),
-        subject: 'Код для восстановления пароля',
-        html: `
-          <div style="font-family: Arial, sans-serif; max-width: 540px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 8px; background-color: #ffffff;">
-            <h2 style="color: #4f46e5; margin-top: 0;">Сброс пароля</h2>
-            <p style="color: #374151; font-size: 15px; line-height: 1.5;">Здравствуйте! Вы запросили код для сброса пароля в личном кабинете.</p>
-            <div style="background-color: #f3f4f6; border-radius: 6px; padding: 16px; text-align: center; margin: 20px 0;">
-              <span style="font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #111827;">${code}</span>
+    console.log(`[AUTH] 🔑 Сгенерирован код сброса пароля для ${email.trim()}: ${code}`);
+
+    // Отправляем письмо в фоне, не блокируя ответ клиенту
+    (async () => {
+      try {
+        const transporter = await getMailTransporter();
+        const mailOptions = {
+          from: process.env.SMTP_FROM || '"Салон красоты и услуг" <noreply@salon.local>',
+          to: email.trim(),
+          subject: 'Код для восстановления пароля',
+          html: `
+            <div style="font-family: Arial, sans-serif; max-width: 540px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 8px; background-color: #ffffff;">
+              <h2 style="color: #4f46e5; margin-top: 0;">Сброс пароля</h2>
+              <p style="color: #374151; font-size: 15px; line-height: 1.5;">Здравствуйте! Вы запросили код для сброса пароля в личном кабинете.</p>
+              <div style="background-color: #f3f4f6; border-radius: 6px; padding: 16px; text-align: center; margin: 20px 0;">
+                <span style="font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #111827;">${code}</span>
+              </div>
+              <p style="color: #6b7280; font-size: 13px; line-height: 1.4; margin-bottom: 0;">Код действителен в течение 15 минут. Если вы не отправляли запрос, проигнорируйте это сообщение.</p>
             </div>
-            <p style="color: #6b7280; font-size: 13px; line-height: 1.4; margin-bottom: 0;">Код действителен в течение 15 минут. Если вы не отправляли запрос, проигнорируйте это сообщение.</p>
-          </div>
-        `,
-        text: `Ваш код для восстановления пароля: ${code}. Код действителен 15 минут.`
-      };
-      const info = await transporter.sendMail(mailOptions);
-      console.log(`Password reset email sent to ${email.trim()}:`, info.messageId);
-      if (nodemailer.getTestMessageUrl && info) {
-        console.log(`Ethereal Email Preview URL:`, nodemailer.getTestMessageUrl(info));
+          `,
+          text: `Ваш код для восстановления пароля: ${code}. Код действителен 15 минут.`
+        };
+        const info = await transporter.sendMail(mailOptions);
+        console.log(`[AUTH] ✅ Email с кодом сброса отправлен на ${email.trim()}:`, info.messageId);
+        if (nodemailer.getTestMessageUrl && info) {
+          console.log(`Ethereal Email Preview URL:`, nodemailer.getTestMessageUrl(info));
+        }
+      } catch (mailErr) {
+        console.error('[AUTH] ❌ Ошибка отправки email:', mailErr.message);
       }
-    } catch (mailErr) {
-      console.error('Error sending reset email:', mailErr);
-    }
+    })();
 
     res.json({
       success: true,

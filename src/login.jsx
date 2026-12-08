@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from './context/AuthContext';
 import { useTheme } from './context/ThemeContext';
 import { loginUser, registerUser, forgotPassword, resetPassword } from './api/users';
@@ -37,6 +37,17 @@ function Login() {
   const [forgotError, setForgotError] = useState('');
   const [receivedCode, setReceivedCode] = useState('');
   const [forgotLoading, setForgotLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    let timer;
+    if (resendCooldown > 0) {
+      timer = setInterval(() => {
+        setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   const navigate = useNavigate();
   const { login } = useAuth();
@@ -137,7 +148,7 @@ function Login() {
   };
 
   const handleRequestCode = async (e) => {
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
     setForgotError('');
     setForgotMsg('');
     if (!forgotEmail.trim()) {
@@ -150,6 +161,7 @@ function Login() {
       const res = await forgotPassword(forgotEmail.trim());
       setForgotMsg('Код подтверждения успешно отправлен на вашу почту');
       setForgotStep(2);
+      setResendCooldown(60);
     } catch (err) {
       setForgotError(err.message || 'Ошибка запроса кода');
     } finally {
@@ -388,7 +400,7 @@ function Login() {
           <button
             type="button"
             className="account-preset-btn"
-            onClick={() => fillTestAccount('isip_m.k.devlet@gmail.com', 'admin123')}
+            onClick={() => fillTestAccount('maximdevlet@yandex.ru', 'admin123')}
           >
             <div className="account-preset-name">Максим</div>
             <div className="account-preset-role">Главный администратор</div>
@@ -464,8 +476,16 @@ function Login() {
               </form>
             ) : (
               <form onSubmit={handleResetPassword}>
-                <div style={{ marginBottom: '1rem', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-                  Проверочный код отправлен на почту <strong>{forgotEmail}</strong>. Пожалуйста, проверьте входящие сообщения (и папку «Спам») и укажите код ниже:
+                <div style={{
+                  marginBottom: '1.25rem',
+                  padding: '0.75rem 1rem',
+                  background: 'rgba(34, 197, 94, 0.1)',
+                  border: '1px solid rgba(34, 197, 94, 0.25)',
+                  borderRadius: '8px',
+                  fontSize: '0.85rem',
+                  color: 'var(--text-main, #111827)'
+                }}>
+                  ✅ Проверочный код успешно отправлен на почту <strong>{forgotEmail}</strong>. Проверьте входящие и папку «Спам».
                 </div>
 
                 <div className="form-group">
@@ -499,6 +519,50 @@ function Login() {
                 >
                   {forgotLoading ? 'Сохранение...' : 'Установить новый пароль'}
                 </button>
+
+                <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'center' }}>
+                  {resendCooldown > 0 ? (
+                    <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                      Отправить код повторно можно через <strong>{resendCooldown} сек.</strong>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleRequestCode()}
+                      disabled={forgotLoading}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: 'var(--primary, #4f46e5)',
+                        fontSize: '0.82rem',
+                        fontWeight: '500',
+                        cursor: 'pointer',
+                        textDecoration: 'underline'
+                      }}
+                    >
+                      🔄 Отправить код ещё раз
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotStep(1);
+                      setForgotError('');
+                      setForgotMsg('');
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--text-muted)',
+                      fontSize: '0.78rem',
+                      cursor: 'pointer',
+                      marginTop: '0.25rem'
+                    }}
+                  >
+                    ← Указать другой email
+                  </button>
+                </div>
               </form>
             )}
           </div>
